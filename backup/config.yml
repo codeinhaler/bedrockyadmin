@@ -1,0 +1,18 @@
+# Bedrockifier (kaiede/minecraft-bedrock-backup) configuration
+containers:
+  bedrock:
+    - name: bedrock
+      ssh: bedrock:2222                          # compose service name : SSH console port
+      passwordFile: /server/.remote-console.yaml # written by the bedrock container when ENABLE_SSH=TRUE
+      worlds:
+        - /server/worlds/world                   # must match LEVEL_NAME in .env
+
+schedule:
+  daily: "04:00"          # one backup every night at 04:00 (local TZ)
+  onLastLogout: true      # also back up when the last player leaves...
+  minInterval: 3h         # ...but not more often than every 3 hours
+
+trim:
+  trimDays: 2             # keep every backup for 2 days
+  keepDays: 14            # then one per day for 14 days
+  minKeep: 2              # always keep at least 2

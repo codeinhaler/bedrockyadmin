@@ -1,0 +1,35 @@
+{% extends "base.html" %}{% block body %}
+<h1>Web admin accounts</h1>
+<div class="card">
+  <table>
+    <tr><th>Username</th><th>Role</th><th>Created</th><th></th></tr>
+    {% for r in rows %}
+    <tr>
+      <td>{{ r.username }}</td><td><span class="pill">{{ r.role }}</span></td><td class="muted">{{ r.created_at }}</td>
+      <td class="row">
+        <form method="post" class="row">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="uid" value="{{ r.id }}">
+          <input name="password" type="password" placeholder="New password" minlength="8" style="width:9rem">
+          <button name="action" value="reset">Set password</button>
+        </form>
+        {% if r.id != user.id %}
+        <form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="uid" value="{{ r.id }}">
+          <button class="danger" name="action" value="delete">Delete</button></form>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+<form method="post" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2>Add account</h2>
+  <div class="row">
+    <input name="username" placeholder="Username" required>
+    <input name="password" type="password" placeholder="Password (8+ chars)" minlength="8" required>
+    <select name="role">{% for r in roles %}<option>{{ r }}</option>{% endfor %}</select>
+    <button class="primary" name="action" value="create">Add</button>
+  </div>
+  <p class="muted" style="margin-bottom:0"><b>operator</b>: players page only. <b>admin</b>: also raw console commands and accounts.</p>
+</form>
+{% endblock %}

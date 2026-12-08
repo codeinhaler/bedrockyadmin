@@ -1,0 +1,60 @@
+{% extends "base.html" %}{% block body %}
+<div class="row" style="justify-content:space-between">
+  <h1>Online players {% if info %}<span class="muted">({{ info.online }}/{{ info.max }})</span>{% endif %}</h1>
+  <a class="btn" href="{{ url_for('players') }}">↻ Refresh</a>
+</div>
+
+{% if error %}<div class="flash error">Couldn't reach the server: {{ error }}</div>{% endif %}
+
+{% if info and info.players %}
+<form method="post" class="card" id="pf">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <table>
+    <tr><th style="width:2rem"><input type="checkbox" id="all" title="Select all"></th><th>Player</th><th>Set gamemode</th></tr>
+    {% for p in info.players %}
+    <tr>
+      <td><input type="checkbox" name="player" value="{{ p }}" class="pick"></td>
+      <td><strong>{{ p }}</strong></td>
+      <td class="row">
+        <button formaction="{{ url_for('gamemode') }}" name="mode" value="creative" data-only="{{ p }}">Creative</button>
+        <button formaction="{{ url_for('gamemode') }}" name="mode" value="survival" data-only="{{ p }}">Survival</button>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+
+  <h2 style="margin-top:1.2rem">With the selected players</h2>
+  <div class="row" style="margin-bottom:.7rem">
+    <span>Teleport to</span>
+    <select name="target">
+      {% for p in info.players %}<option value="{{ p }}">{{ p }}</option>{% endfor %}
+    </select>
+    <button class="primary" formaction="{{ url_for('teleport') }}">Teleport</button>
+  </div>
+  <div class="row">
+    <span>Set gamemode</span>
+    {% for m in gamemodes %}<button formaction="{{ url_for('gamemode') }}" name="mode" value="{{ m }}">{{ m|capitalize }}</button>{% endfor %}
+  </div>
+</form>
+{% elif info %}
+<div class="card muted">Nobody is online right now.</div>
+{% endif %}
+
+{% if user.role == 'admin' %}
+<form method="post" action="{{ url_for('raw_console') }}" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2>Console command <span class="pill">admin</span></h2>
+  <div class="row"><input name="command" placeholder="e.g. say Dinner in 10 minutes!" style="flex:1"><button>Send</button></div>
+  <p class="muted" style="margin-bottom:0">Sent as-is to the server console. Replies show up in the server log, not here.</p>
+</form>
+{% endif %}
+
+<script>
+  // Row buttons act on that row's player only, regardless of the checkboxes.
+  document.querySelectorAll('button[data-only]').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.pick').forEach(c => c.checked = (c.value === b.dataset.only));
+  }));
+  const all = document.getElementById('all');
+  if (all) all.addEventListener('change', () => document.querySelectorAll('.pick').forEach(c => c.checked = all.checked));
+</script>
+{% endblock %}

@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% block body %}
+<h1>My account</h1>
+<form method="post" class="card" style="max-width:400px">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2>Change password</h2>
+  <p><input name="current" type="password" placeholder="Current password" required style="width:100%"></p>
+  <p><input name="new" type="password" placeholder="New password (8+ chars)" minlength="8" required style="width:100%"></p>
+  <button class="primary">Save</button>
+</form>
+{% endblock %}

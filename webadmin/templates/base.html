@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bedrock Admin</title>
+<style>
+  :root { --bg:#f4f5f2; --card:#fff; --ink:#1f2420; --muted:#6b726c; --accent:#3d7a3a; --danger:#b3352b; --line:#dfe2dc; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.45 system-ui, sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:#263326; color:#fff; padding:.6rem 1rem; display:flex; gap:1rem; align-items:center; flex-wrap:wrap; }
+  header a { color:#d8ecd5; text-decoration:none; }
+  header .brand { font-weight:700; color:#fff; margin-right:auto; }
+  header form { margin:0; }
+  main { max-width:960px; margin:1.5rem auto; padding:0 1rem; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:1rem 1.2rem; margin-bottom:1rem; }
+  h1 { font-size:1.35rem; margin:.2rem 0 1rem; } h2 { font-size:1.05rem; margin:.2rem 0 .7rem; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { text-align:left; padding:.45rem .5rem; border-bottom:1px solid var(--line); vertical-align:middle; }
+  th { color:var(--muted); font-weight:600; font-size:.85rem; }
+  button, .btn { font:inherit; padding:.35rem .75rem; border-radius:6px; border:1px solid var(--line); background:#fff; cursor:pointer; }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  button.danger { color:var(--danger); }
+  button.link { background:none; border:none; color:#d8ecd5; padding:0; }
+  input, select { font:inherit; padding:.35rem .5rem; border:1px solid var(--line); border-radius:6px; }
+  .row { display:flex; gap:.5rem; align-items:center; flex-wrap:wrap; }
+  .flash { padding:.6rem .9rem; border-radius:6px; margin-bottom:.6rem; }
+  .flash.ok { background:#e3f1e1; } .flash.error { background:#f8e1de; }
+  .muted { color:var(--muted); }
+  .pill { font-size:.8rem; padding:.1rem .5rem; border-radius:99px; background:#eef0eb; }
+</style>
+</head>
+<body>
+<header>
+  <span class="brand">⛏ Bedrock Admin</span>
+  {% if user %}
+    <a href="{{ url_for('players') }}">Players</a>
+    <a href="{{ url_for('log') }}">Activity</a>
+    {% if user.role == 'admin' %}<a href="{{ url_for('users') }}">Accounts</a>{% endif %}
+    <a href="{{ url_for('account') }}">{{ user.username }}</a>
+    <form method="post" action="{{ url_for('logout') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="link">Log out</button></form>
+  {% endif %}
+</header>
+<main>
+  {% for cat, msg in get_flashed_messages(with_categories=true) %}<div class="flash {{ cat }}">{{ msg }}</div>{% endfor %}
+  {% block body %}{% endblock %}
+</main>
+</body>
+</html>

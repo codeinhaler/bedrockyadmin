@@ -1,0 +1,14 @@
+# Secrets
+.env
+
+# Runtime data created by docker compose
+data/
+backups/
+webadmin-data/
+webadmin/data/
+
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/

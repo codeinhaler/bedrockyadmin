@@ -1,0 +1,73 @@
+# Minecraft Bedrock server + Bedrock Admin web app + automatic backups
+# Start with:  cp .env.example .env  (edit it)  then  docker compose up -d --build
+
+services:
+  bedrock:
+    image: itzg/minecraft-bedrock-server:latest
+    container_name: bedrock
+    restart: unless-stopped
+    environment:
+      EULA: "TRUE"                       # you accept the Minecraft EULA by setting this
+      TZ: ${TZ}
+      VERSION: ${BEDROCK_VERSION}        # LATEST, or pin e.g. 1.21.x for stability
+      SERVER_NAME: ${SERVER_NAME}
+      GAMEMODE: ${GAMEMODE}
+      DIFFICULTY: ${DIFFICULTY}
+      LEVEL_NAME: ${LEVEL_NAME}
+      MAX_PLAYERS: ${MAX_PLAYERS}
+      ONLINE_MODE: "true"                # require Xbox Live sign-in
+      ALLOW_CHEATS: "true"               # GUESS: lets ops use gamemode/tp in-game; console commands work either way
+      ENABLE_SSH: "TRUE"                 # remote console on port 2222, used by webadmin (ssh backend) and backup
+      RCON_PASSWORD: ${CONSOLE_PASSWORD} # the SSH console password (also written to data/.remote-console.yaml)
+    ports:
+      - "19132:19132/udp"                # IPv4 game port (open this in your firewall/router)
+      # - "19133:19133/udp"              # IPv6, uncomment if you need it
+    expose:
+      - "2222"                           # SSH console, reachable only from containers in this compose project
+    volumes:
+      - ./data:/data                     # worlds, server.properties, allowlist, permissions
+    # Needed for MC_BACKEND=docker (send-command writes to the server's stdin).
+    # Also allows `docker attach bedrock` as a fallback console.
+    stdin_open: true
+    tty: true
+
+  webadmin:
+    build: ./webadmin
+    container_name: bedrock-webadmin
+    restart: unless-stopped
+    depends_on:
+      - bedrock
+    environment:
+      TZ: ${TZ}
+      SECRET_KEY: ${SECRET_KEY}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      COOKIE_SECURE: ${COOKIE_SECURE:-0}
+      MC_BACKEND: ${MC_BACKEND:-ssh}
+      # ssh backend
+      CONSOLE_HOST: bedrock
+      CONSOLE_PORT: "2222"
+      CONSOLE_PASSWORD: ${CONSOLE_PASSWORD}
+      # docker backend
+      MC_CONTAINER: bedrock
+    ports:
+      # Localhost only by default. Change to "8080:8080" to reach it from your LAN,
+      # or put a reverse proxy with HTTPS in front (see docs/SETUP.md).
+      - "${WEBADMIN_BIND:-127.0.0.1}:8080:8080"
+    volumes:
+      - ./webadmin-data:/app/data        # SQLite: web accounts and activity log
+      # Only for MC_BACKEND=docker. Gives this container root-level control of the host.
+      # - /var/run/docker.sock:/var/run/docker.sock
+
+  backup:
+    image: kaiede/minecraft-bedrock-backup:latest
+    container_name: bedrock-backup
+    restart: unless-stopped
+    depends_on:
+      - bedrock
+    environment:
+      TZ: ${TZ}
+    volumes:
+      - ./backups:/data                  # .mcworld backup files end up here
+      - ./data:/server                   # the server's data folder (worlds + console password)
+      - ./backup:/config:ro              # backup/config.yml
