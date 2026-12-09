@@ -1,0 +1,84 @@
+{% extends "base.html" %}{% block body %}
+<div class="row" style="justify-content:space-between">
+  <h1>Server</h1>
+  <a class="btn" href="{{ url_for('server_page') }}">↻ Refresh</a>
+</div>
+
+<div class="card">
+  <h2>Status</h2>
+  <dl class="stats">
+    <dt>State</dt>
+    <dd>{% if st.state == 'running' %}<span class="pill on">running</span>
+        {% elif st.state == 'unknown' %}<span class="pill">unknown</span>
+        {% else %}<span class="pill off">{{ st.state }}</span>{% endif %}</dd>
+    <dt>Bedrock version</dt>
+    <dd>{{ st.version or '–' }}{% if st.configured_version %} <span class="muted">(set to {{ st.configured_version }})</span>{% endif %}</dd>
+    <dt>Players online</dt>
+    <dd>{% if st.players %}{{ st.players.online }}/{{ st.players.max }}{% if st.players.players %} <span class="muted">{{ st.players.players|join(', ') }}</span>{% endif %}{% else %}–{% endif %}</dd>
+    <dt>World</dt>
+    <dd>{{ st.level_name or '–' }}{% if st.world_size is not none %} <span class="muted">({{ human_bytes(st.world_size) }})</span>{% endif %}</dd>
+    {% if st.docker %}
+    <dt>Uptime</dt><dd>{{ human_duration(st.docker.uptime) if st.docker.uptime is not none else '–' }}</dd>
+    <dt>CPU</dt><dd>{{ '%.1f %%'|format(st.docker.cpu) if st.docker.cpu is not none else '–' }}</dd>
+    <dt>Memory</dt><dd>{{ human_bytes(st.docker.mem_used) }}{% if st.docker.mem_limit %} <span class="muted">of {{ human_bytes(st.docker.mem_limit) }}</span>{% endif %}</dd>
+    <dt>Image</dt><dd><code>{{ st.docker.image }}</code></dd>
+    {% endif %}
+  </dl>
+  {% if st.console_error %}<p class="flash error" style="margin:.8rem 0 0">Console: {{ st.console_error }}</p>{% endif %}
+  {% if st.docker_error %}<p class="flash error" style="margin:.8rem 0 0">Docker: {{ st.docker_error }}</p>{% endif %}
+  {% if not st.docker and not st.docker_error %}<p class="muted" style="margin-bottom:0">Uptime, CPU and memory need the Docker socket mounted into the web admin (see README).</p>{% endif %}
+  {% if not st.data_dir_ok %}<p class="flash error" style="margin:.8rem 0 0">The server's data folder isn't mounted at {{ st.data_dir }}, so version and add-ons aren't available.</p>{% endif %}
+</div>
+
+<div class="card">
+  <h2>Restart and update</h2>
+  <p class="muted" style="margin-top:0">Each time the server starts it checks for a new Bedrock version and installs it
+    (when the version is set to LATEST). So restarting is how you update the server.</p>
+  <form method="post" action="{{ url_for('server_control') }}" class="row">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label><input type="checkbox" name="warn" value="1" checked> Warn players {{ warn_seconds }} seconds ahead</label>
+    <button class="primary" name="action" value="restart" onclick="return confirm('Restart the Minecraft server? Players will be disconnected.')">Restart / update server</button>
+    {% if st.docker %}
+      {% if st.docker.state == 'running' %}
+      <button class="danger" name="action" value="stop" onclick="return confirm('Stop the server? It stays off until you start it.')">Stop</button>
+      {% else %}
+      <button name="action" value="start">Start</button>
+      {% endif %}
+      <button name="action" value="pull" title="Download a newer itzg/minecraft-bedrock-server image">Check for image update</button>
+    {% endif %}
+  </form>
+</div>
+
+<div class="card" id="addons">
+  <h2>Add-ons</h2>
+  <p class="muted" style="margin-top:0">Bedrock servers don't have plugins. Add-ons (behavior packs and resource packs) are the
+    equivalent. Installed packs are turned on or off for the world <strong>{{ st.level_name or '' }}</strong>.
+    Changes apply after a restart. Some add-ons also need experimental features turned on in the world, which can't be done here.</p>
+  {% if addon_error %}<div class="flash error">{{ addon_error }}</div>{% endif %}
+  <table>
+    <tr><th>Name</th><th>Type</th><th>Version</th><th>Status</th><th></th></tr>
+    {% for p in packs %}
+    <tr>
+      <td><strong>{{ p.name }}</strong>{% if p.description %}<br><span class="muted">{{ p.description }}</span>{% endif %}
+        {% if p.error %}<br><span class="muted" style="color:var(--danger)">{{ p.error }}</span>{% endif %}</td>
+      <td>{{ p.kind }}</td>
+      <td>{{ p.version }}</td>
+      <td>{% if p.missing %}<span class="pill off">missing</span>{% elif p.enabled %}<span class="pill on">enabled</span>{% else %}<span class="pill">disabled</span>{% endif %}</td>
+      <td>{% if p.uuid %}
+        <form method="post" action="{{ url_for('addon_action') }}" class="row" style="justify-content:flex-end">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="uuid" value="{{ p.uuid }}">
+          {% if p.enabled %}<button name="action" value="disable">Disable</button>{% else %}<button name="action" value="enable">Enable</button>{% endif %}
+          <button class="danger" name="action" value="remove" data-name="{{ p.name }}" onclick="return confirm('Remove ' + this.dataset.name + '? Its files are deleted.')">Remove</button>
+        </form>{% endif %}</td>
+    </tr>
+    {% else %}<tr><td colspan="5" class="muted">No add-ons installed.</td></tr>{% endfor %}
+  </table>
+  <form method="post" action="{{ url_for('addon_action') }}" enctype="multipart/form-data" class="row" style="margin-top:1rem">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="file" name="pack" accept=".mcpack,.mcaddon,.zip" required>
+    <label><input type="checkbox" name="enable" value="1" checked> Enable after install</label>
+    <button class="primary" name="action" value="install">Install</button>
+  </form>
+  <p class="muted" style="margin-bottom:0">.mcpack, .mcaddon or .zip. Uploading a pack that is already installed replaces it (that's how you update one).</p>
+</div>
+{% endblock %}

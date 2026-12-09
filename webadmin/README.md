@@ -6,9 +6,10 @@ A small web app for a Bedrock Dedicated Server running in Docker
 - **Online players** with a refresh button (it runs `list` on the server)
 - **Gamemode**: one click per player to set Creative or Survival, or set Survival / Creative / Adventure / Spectator for all selected players at once
 - **Teleport** one or more selected players to another player (`tp "A" "B"`)
+- **Server page** (admins only): status, restart/update, and add-on management. See below.
 - **Accounts** for several people, with two roles:
   - `operator`: players page only
-  - `admin`: also manages accounts and can send any console command
+  - `admin`: also the Server page, accounts, and any console command
 - **Activity log** showing who sent which command and when
 
 Stack: Python 3.12, Flask, SQLite, Paramiko (SSH) or the Docker SDK, plain HTML, no build step.
@@ -26,6 +27,35 @@ There are two ways to connect, and you pick one with `MC_BACKEND` in `.env`:
 
 To see who's online, the app sends `list` and picks out `There are X/Y players online:`
 plus the line of names after it.
+
+## Server page (admins)
+
+**Status:** running state, Bedrock version, players online, world name and size.
+With the Docker socket mounted it also shows uptime, CPU, memory and the image.
+
+**Restart / update:** the itzg image checks for a new Bedrock version every time the
+container starts (when `BEDROCK_VERSION=LATEST`) and installs it. So the button restarts the
+server, optionally after a `say` warning to players (`RESTART_WARN_SECONDS`).
+- Without the Docker socket it sends `stop` on the console. The server exits and Docker's
+  `restart: unless-stopped` policy starts it again. If your Bedrock container has no restart
+  policy, it stays stopped.
+- With the Docker socket it uses `docker restart`, and you also get **Stop**, **Start** and
+  **Check for image update** (pulls a newer `itzg/minecraft-bedrock-server` image; switching to
+  it still needs `docker compose up -d` on the host).
+
+**Add-ons:** Bedrock Dedicated Server has no plugins (that's Java servers). The equivalent is
+add-ons: behavior packs and resource packs.
+- **Install:** upload a `.mcpack`, `.mcaddon` or `.zip`. Each pack inside goes to
+  `behavior_packs/<uuid>` or `resource_packs/<uuid>` in the server's data folder.
+  Uploading a pack that's already installed (same uuid) replaces it.
+- **Enable / disable:** adds or removes the pack in `worlds/<level-name>/world_behavior_packs.json`
+  or `world_resource_packs.json`. Enabling a pack also enables installed packs it depends on.
+- **Remove:** disables the pack and deletes its folder.
+- Changes apply after a restart. Add-ons that need experimental features ("Beta APIs" etc.)
+  also need those turned on in the world's `level.dat`, which this page can't do.
+
+The web admin needs the server's data folder mounted at `/mcdata` (the compose file does this)
+for version, world size and add-ons.
 
 ## Run it (Docker Compose, recommended)
 
@@ -75,7 +105,7 @@ MC_BACKEND=fake ADMIN_PASSWORD=testtest SECRET_KEY=dev ./venv/bin/python app.py
 
 Fake mode shows three pretend players (Steve, Alex, Kid Builder).
 
-Tests (run from this folder): `./venv/bin/python tests/test_app.py` and `./venv/bin/python tests/test_ssh.py`
+Tests (run from this folder): `./venv/bin/python tests/test_app.py`, `./venv/bin/python tests/test_ssh.py` and `./venv/bin/python tests/test_server_admin.py`
 
 ## Settings (environment variables)
 
@@ -90,15 +120,24 @@ Tests (run from this folder): `./venv/bin/python tests/test_app.py` and `./venv/
 | `MC_CONTAINER` | `bedrock` | docker backend: name of the Bedrock container |
 | `DB_PATH` | `data/webadmin.db` | SQLite file with accounts and the activity log |
 | `COOKIE_SECURE` | `0` | Set to `1` when served over HTTPS |
+| `MC_DATA_DIR` | `/mcdata` | Where the server's data folder is mounted (version, add-ons) |
+| `LEVEL_NAME` | from `server.properties` | World whose add-ons are managed |
+| `BEDROCK_VERSION` | – | Only shown on the Server page |
+| `RESTART_WARN_SECONDS` | `10` | Warning before a restart, when the box is ticked |
+| `MAX_UPLOAD_MB` | `256` | Biggest add-on upload |
+| `ADDON_MAX_UNPACKED_MB` | `1024` | Biggest add-on once unzipped (guards against zip bombs) |
 
 ## Security notes (please read)
 
 - With the docker backend, **mounting the Docker socket gives this app root-level control of the host.** The ssh backend avoids that. Either way, only let people you trust log in, and use strong passwords.
 - Don't expose port 8080 straight to the internet. Keep it on your LAN or VPN, or put it behind a reverse proxy with HTTPS (Caddy, nginx) and set `COOKIE_SECURE=1`.
 - There's no limit on login attempts yet.
+- Admins can upload add-ons, and behavior packs can contain scripts that run on the server. Only install packs from sources you trust.
 
 ## Known limits of this first version
 
 - Gamemode isn't shown per player: Bedrock's console has no simple command that reports it.
 - Command replies (like "No targets matched") show up in the server log, not on the page.
 - The player list is fetched each time the page loads, which takes about a second.
+- Not yet tested against a real server: the Server page, restart via `stop`, and add-on install
+  are built from the itzg image's source and Bedrock's documented file layout.
