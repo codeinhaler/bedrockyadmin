@@ -48,15 +48,23 @@ services:
       CONSOLE_HOST: bedrock
       CONSOLE_PORT: "2222"
       CONSOLE_PASSWORD: ${CONSOLE_PASSWORD}
-      # docker backend
+      # docker backend (also used for status/restart whenever docker.sock is mounted)
       MC_CONTAINER: bedrock
+      # Server page: version, add-ons, world size come from the server's data folder
+      MC_DATA_DIR: /mcdata
+      BEDROCK_VERSION: ${BEDROCK_VERSION}
+      LEVEL_NAME: ${LEVEL_NAME}
+      RESTART_WARN_SECONDS: ${RESTART_WARN_SECONDS:-10}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-256}
     ports:
       # Localhost only by default. Change to "8080:8080" to reach it from your LAN,
       # or put a reverse proxy with HTTPS in front (see docs/SETUP.md).
       - "${WEBADMIN_BIND:-127.0.0.1}:8080:8080"
     volumes:
       - ./webadmin-data:/app/data        # SQLite: web accounts and activity log
-      # Only for MC_BACKEND=docker. Gives this container root-level control of the host.
+      - ./data:/mcdata                   # the server's data folder: add-ons are installed here
+      # Needed for MC_BACKEND=docker. Optional with ssh: adds uptime/CPU/memory, stop/start
+      # and image updates to the Server page. Gives this container root-level control of the host.
       # - /var/run/docker.sock:/var/run/docker.sock
 
   backup:
